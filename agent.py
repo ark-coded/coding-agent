@@ -61,3 +61,15 @@ def add_item(lst: list, val: str, cap: int = 20) -> None:
     lst.append(val)
     if len(lst) > cap:
         del lst[:-cap]
+
+def fmt_state(st: dict) -> str:
+    parts = []
+    if st["read"]:
+        parts.append("Files read: " + ", ".join(st["read"]))
+    if st["edited"]:
+        parts.append("Files edited: " + ", ".join(st["edited"]))
+    if st["cmds"]:
+        parts.append("Recent commands: " + " | ".join(st["cmds"]))
+    if st["issues"]:
+        parts.append("Open issues: " + " | ".join(st["issues"]))
+    return "\n".join(f"- {p}" for p in parts)
