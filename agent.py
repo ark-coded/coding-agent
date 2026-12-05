@@ -73,3 +73,18 @@ def fmt_state(st: dict) -> str:
     if st["issues"]:
         parts.append("Open issues: " + " | ".join(st["issues"]))
     return "\n".join(f"- {p}" for p in parts)
+
+def get_sys_prompt(cwd: Path, st: dict) -> str:
+    out = [sys_prompt]
+
+    doc = cwd / "AGENT.md"
+    if doc.is_file():
+        notes = doc.read_text(encoding="utf-8").strip()
+        if notes:
+            out.append(f"## Project Memory (AGENT.md)\n{notes}")
+
+    work = fmt_state(st)
+    if work:
+        out.append(f"## Current Session State\n{work}")
+
+    return "\n\n".join(out)
