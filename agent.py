@@ -42,3 +42,22 @@ TOOLS = [
         },
     }
 ]
+
+def new_state() -> dict:
+    return {
+        "read": [],
+        "edited": [],
+        "cmds": [],
+        "issues": [],
+    }
+
+
+def add_item(lst: list, val: str, cap: int = 20) -> None:
+    val = val.strip()
+    if not val:
+        return
+    if val in lst:
+        lst.remove(val)
+    lst.append(val)
+    if len(lst) > cap:
+        del lst[:-cap]
