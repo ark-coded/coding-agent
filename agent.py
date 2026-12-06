@@ -88,3 +88,25 @@ def get_sys_prompt(cwd: Path, st: dict) -> str:
         out.append(f"## Current Session State\n{work}")
 
     return "\n\n".join(out)
+
+def save_note(cwd: Path, note: str, cat: str = "fact") -> str:
+    note = note.strip()
+    if not note:
+        return "Nothing to save."
+
+    line = f"- [{cat}] {note}"
+    doc = cwd / "AGENT.md"
+    text = doc.read_text(encoding="utf-8") if doc.is_file() else ""
+
+    if line in text:
+        return f"Already noted: {note}"
+
+    if not text.strip():
+        out = f"# Project Notes\n\n{HEADING}\n{line}\n"
+    elif HEADING in text:
+        out = text.rstrip() + f"\n{line}\n"
+    else:
+        out = text.rstrip() + f"\n\n{HEADING}\n{line}\n"
+
+    doc.write_text(out, encoding="utf-8")
+    return f"Saved to AGENT.md: {note}"
