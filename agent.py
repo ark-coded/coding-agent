@@ -110,3 +110,17 @@ def save_note(cwd: Path, note: str, cat: str = "fact") -> str:
 
     doc.write_text(out, encoding="utf-8")
     return f"Saved to AGENT.md: {note}"
+
+def run_tool(name: str, raw: str, cwd: Path, st: dict) -> str:
+    try:
+        args = json.loads(raw or "{}")
+    except json.JSONDecodeError:
+        args = {}
+
+    if name == "remember_fact":
+        note = str(args.get("note", ""))
+        cat = str(args.get("category", "fact"))
+        res = save_note(cwd=cwd, note=note, cat=cat)
+        if cat == "fact" and note.strip():
+            add_item(st["issues"], note)
+        return res
