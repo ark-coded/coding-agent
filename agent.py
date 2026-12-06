@@ -124,3 +124,4 @@ def run_tool(name: str, raw: str, cwd: Path, st: dict) -> str:
         if cat == "fact" and note.strip():
             add_item(st["issues"], note)
         return res
+    return f"Unknown tool '{name}'."
