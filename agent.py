@@ -125,3 +125,16 @@ def run_tool(name: str, raw: str, cwd: Path, st: dict) -> str:
             add_item(st["issues"], note)
         return res
     return f"Unknown tool '{name}'."
+
+def main() -> None:
+    cwd = Path.cwd()
+    st = new_state()
+
+    q = input(" >").strip()
+    if q.lower() == "exit":
+        return
+
+    msgs = [
+        {"role": "system", "content": get_sys_prompt(cwd, st)},
+        {"role": "user", "content": q},
+    ]
