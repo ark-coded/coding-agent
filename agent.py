@@ -138,3 +138,32 @@ def main() -> None:
         {"role": "system", "content": get_sys_prompt(cwd, st)},
         {"role": "user", "content": q},
     ]
+    t = 20
+    while t > 0:
+        msgs[0]["content"] = get_sys_prompt(cwd, st)
+
+        res = client.chat.completions.create(
+            model=model,
+            messages=msgs,
+            tools=TOOLS,
+            tool_choice="auto",
+        ).choices[0].message
+
+        if res.tool_calls:
+            msgs.append(
+                {
+                    "role": "assistant",
+                    "content": res.content or "",
+                    "tool_calls": [
+                        {
+                            "id": tc.id,
+                            "type": "function",
+                            "function": {
+                                "name": tc.function.name,
+                                "arguments": tc.function.arguments,
+                            },
+                        }
+                        for tc in res.tool_calls
+                    ],
+                }
+            )
