@@ -167,3 +167,16 @@ def main() -> None:
                     ],
                 }
             )
+
+            for tc in res.tool_calls:
+                out = run_tool(tc.function.name, tc.function.arguments, cwd, st)
+                msgs.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tc.id,
+                        "content": out,
+                    }
+                )
+            continue
+
+        print(res.content or "")
