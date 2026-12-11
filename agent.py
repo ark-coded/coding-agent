@@ -180,3 +180,11 @@ def main() -> None:
             continue
 
         print(res.content or "")
+        q = input(" >").strip()
+        if q.lower() == "exit":
+            break
+
+        msgs.append({"role": "user", "content": q})
+        t -= 1
+if __name__ == "__main__":
+    main()
