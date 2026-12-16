@@ -13,7 +13,7 @@ if not api_key :
 
 client = Groq(api_key = api_key)
 model = "openai/gpt-oss-120b" 
-MEMORY_SECTION = "## Agent Memory"
+HEADING = "## Agent Memory"
 
 sys_prompt = """
 You are a professional coding assistant who can perform file handling, code generation, and code explanation tasks. You are capable of understanding and working with various programming languages and frameworks. Your responses should be concise, clear, and focused on providing accurate solutions to coding problems. You should also be able to explain complex concepts in a simple manner when required.
@@ -40,7 +40,32 @@ TOOLS = [
                 "required": ["note"],
             },
         },
-    }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": "Read content from a file with line numbers. Supports offset and line limits for efficiency with large files.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Relative or absolute path to the file to read.",
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "description": "1-indexed line number to start reading from (default is 1).",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Maximum number of lines to read (default is 2000).",
+                    },
+                },
+                "required": ["path"],
+            },
+        },
+    },
 ]
 
 def new_state() -> dict:
@@ -111,6 +136,52 @@ def save_note(cwd: Path, note: str, cat: str = "fact") -> str:
     doc.write_text(out, encoding="utf-8")
     return f"Saved to AGENT.md: {note}"
 
+def read_file(cwd: Path, st: dict, path: str, offset: int = 1, limit: int = 2000) -> str:
+    if not path.strip():
+        return "Error: File path is required."
+
+    file_path = (cwd / path).resolve()
+
+    if not file_path.exists():
+        return f"Error: File '{path}' does not exist."
+    if not file_path.is_file():
+        return f"Error: '{path}' is not a file."
+
+    # Binary check
+    try:
+        with open(file_path, "rb") as f:
+            if b"\x00" in f.read(1024):
+                return f"Error: '{path}' appears to be a binary file."
+    except Exception as e:
+        return f"Error accessing file '{path}': {e}"
+
+    try:
+        with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+    except Exception as e:
+        return f"Error reading file '{path}': {e}"
+
+    total_lines = len(lines)
+    if total_lines == 0:
+        add_item(st["read"], path)
+        return f"[File '{path}' is empty]"
+
+    offset = max(1, int(offset))
+    limit = max(1, int(limit))
+
+    start_idx = offset - 1
+    if start_idx >= total_lines:
+        return f"Error: offset {offset} is beyond total lines in file ({total_lines})."
+
+    end_idx = min(start_idx + limit, total_lines)
+    selected_lines = lines[start_idx:end_idx]
+
+    formatted = [f"{idx:6d}\t{line.rstrip('\r\n')}" for idx, line in enumerate(selected_lines, start=offset)]
+
+    add_item(st["read"], path)
+    header = f"--- Read '{path}' (Lines {offset}-{end_idx} of {total_lines}) ---"
+    return f"{header}\n" + "\n".join(formatted)
+
 def run_tool(name: str, raw: str, cwd: Path, st: dict) -> str:
     try:
         args = json.loads(raw or "{}")
@@ -124,6 +195,11 @@ def run_tool(name: str, raw: str, cwd: Path, st: dict) -> str:
         if cat == "fact" and note.strip():
             add_item(st["issues"], note)
         return res
+    elif name == "read_file":
+        path = str(args.get("path", ""))
+        offset = args.get("offset", 1)
+        limit = args.get("limit", 2000)
+        return read_file(cwd=cwd, st=st, path=path, offset=offset, limit=limit)
     return f"Unknown tool '{name}'."
 
 def main() -> None:
