@@ -1,6 +1,7 @@
 import os
 import json
-from groq import Groq
+import asyncio
+from groq import AsyncGroq
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -8,11 +9,11 @@ load_dotenv()
 
 api_key = os.getenv("GROQ_API_KEY")
 
-if not api_key :
+if not api_key:
     raise ValueError("No API KEY found, please set the GROQ_API_KEY environment variable.")
 
-client = Groq(api_key = api_key)
-model = "openai/gpt-oss-120b" 
+client = AsyncGroq(api_key=api_key)
+model = "openai/gpt-oss-120b"
 HEADING = "## Agent Memory"
 
 sys_prompt = """
@@ -245,11 +246,15 @@ def run_tool(name: str, raw: str, cwd: Path, st: dict) -> str:
         return write_file(cwd=cwd, st=st, path=path, content=content)
     return f"Unknown tool '{name}'."
 
-def main() -> None:
+async def ainput(prompt: str = "") -> str:
+    loop = asyncio.get_event_loop()
+    return await loop.run_in_executor(None, lambda: input(prompt))
+
+async def main() -> None:
     cwd = Path.cwd()
     st = new_state()
 
-    q = input(" >").strip()
+    q = (await ainput(" >")).strip()
     if q.lower() == "exit":
         return
 
@@ -261,18 +266,19 @@ def main() -> None:
     while t > 0:
         msgs[0]["content"] = get_sys_prompt(cwd, st)
 
-        res = client.chat.completions.create(
+        res = await client.chat.completions.create(
             model=model,
             messages=msgs,
             tools=TOOLS,
             tool_choice="auto",
-        ).choices[0].message
+        )
+        msg = res.choices[0].message
 
-        if res.tool_calls:
+        if msg.tool_calls:
             msgs.append(
                 {
                     "role": "assistant",
-                    "content": res.content or "",
+                    "content": msg.content or "",
                     "tool_calls": [
                         {
                             "id": tc.id,
@@ -282,12 +288,12 @@ def main() -> None:
                                 "arguments": tc.function.arguments,
                             },
                         }
-                        for tc in res.tool_calls
+                        for tc in msg.tool_calls
                     ],
                 }
             )
 
-            for tc in res.tool_calls:
+            for tc in msg.tool_calls:
                 out = run_tool(tc.function.name, tc.function.arguments, cwd, st)
                 msgs.append(
                     {
@@ -298,12 +304,13 @@ def main() -> None:
                 )
             continue
 
-        print(res.content or "")
-        q = input(" >").strip()
+        print(msg.content or "")
+        q = (await ainput(" >")).strip()
         if q.lower() == "exit":
             break
 
         msgs.append({"role": "user", "content": q})
         t -= 1
+
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
