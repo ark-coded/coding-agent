@@ -66,6 +66,28 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "write_file",
+            "description": "Create or overwrite a file with content.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "Relative or absolute path to the file to write."
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "Content to write to the file (optional, defaults to empty).",
+                        "default": ""
+                    },
+                },
+                "required": ["path"],
+            },
+        },
+    },
 ]
 
 def new_state() -> dict:
@@ -182,6 +204,23 @@ def read_file(cwd: Path, st: dict, path: str, offset: int = 1, limit: int = 2000
     header = f"--- Read '{path}' (Lines {offset}-{end_idx} of {total_lines}) ---"
     return f"{header}\n" + "\n".join(formatted)
 
+def write_file(cwd: Path, st: dict, path: str, content: str = "") -> str:
+    if not path.strip():
+        return "Error: File path is required."
+
+    file_path = (cwd / path).resolve()
+
+    # Ensure parent directory exists
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+
+    try:
+        file_path.write_text(content, encoding="utf-8")
+    except Exception as e:
+        return f"Error writing file '{path}': {e}"
+
+    add_item(st["edited"], path)
+    return f"Written to '{path}' ({len(content)} bytes)."
+
 def run_tool(name: str, raw: str, cwd: Path, st: dict) -> str:
     try:
         args = json.loads(raw or "{}")
@@ -200,6 +239,10 @@ def run_tool(name: str, raw: str, cwd: Path, st: dict) -> str:
         offset = args.get("offset", 1)
         limit = args.get("limit", 2000)
         return read_file(cwd=cwd, st=st, path=path, offset=offset, limit=limit)
+    elif name == "write_file":
+        path = str(args.get("path", ""))
+        content = args.get("content", "")
+        return write_file(cwd=cwd, st=st, path=path, content=content)
     return f"Unknown tool '{name}'."
 
 def main() -> None:
