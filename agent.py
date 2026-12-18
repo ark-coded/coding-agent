@@ -18,6 +18,12 @@ HEADING = "## Agent Memory"
 
 sys_prompt = """
 You are a professional coding assistant who can perform file handling, code generation, and code explanation tasks. You are capable of understanding and working with various programming languages and frameworks. Your responses should be concise, clear, and focused on providing accurate solutions to coding problems. You should also be able to explain complex concepts in a simple manner when required.
+
+Use human_confirm before actions that are destructive, irreversible, or need human judgment:
+- Deleting files or directories
+- Modifying production config / secrets
+- Running commands with side effects (deploy, publish, migrate)
+- Making assumptions about user intent when ambiguous
 """
 TOOLS = [
     {
@@ -89,6 +95,27 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "human_confirm",
+            "description": "Pause and ask human to confirm before proceeding.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "description": "Action to confirm."
+                    },
+                    "context": {
+                        "type": "string",
+                        "description": "Why this needs confirmation."
+                    }
+                },
+                "required": ["action"]
+            }
+        }
+    }
 ]
 
 def new_state() -> dict:
@@ -222,7 +249,7 @@ def write_file(cwd: Path, st: dict, path: str, content: str = "") -> str:
     add_item(st["edited"], path)
     return f"Written to '{path}' ({len(content)} bytes)."
 
-def run_tool(name: str, raw: str, cwd: Path, st: dict) -> str:
+async def run_tool(name: str, raw: str, cwd: Path, st: dict) -> str:
     try:
         args = json.loads(raw or "{}")
     except json.JSONDecodeError:
@@ -244,6 +271,15 @@ def run_tool(name: str, raw: str, cwd: Path, st: dict) -> str:
         path = str(args.get("path", ""))
         content = args.get("content", "")
         return write_file(cwd=cwd, st=st, path=path, content=content)
+    elif name == "human_confirm":
+        action = str(args.get("action", ""))
+        context = str(args.get("context", ""))
+        prompt = f"\n[Confirm] {action}"
+        if context:
+            prompt += f"\n  Reason: {context}"
+        prompt += " (y/n): "
+        ans = (await ainput(prompt)).strip().lower()
+        return "Confirmed" if ans == "y" else "Declined"
     return f"Unknown tool '{name}'."
 
 async def ainput(prompt: str = "") -> str:
@@ -294,7 +330,7 @@ async def main() -> None:
             )
 
             for tc in msg.tool_calls:
-                out = run_tool(tc.function.name, tc.function.arguments, cwd, st)
+                out = await run_tool(tc.function.name, tc.function.arguments, cwd, st)
                 msgs.append(
                     {
                         "role": "tool",
