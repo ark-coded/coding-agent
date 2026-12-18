@@ -24,6 +24,15 @@ Use human_confirm before actions that are destructive, irreversible, or need hum
 - Modifying production config / secrets
 - Running commands with side effects (deploy, publish, migrate)
 - Making assumptions about user intent when ambiguous
+
+Use remember_fact to save any useful project-specific fact, convention, or decision you learn during the conversation:
+- User preferences (naming, style, architecture choices)
+- Project conventions discovered (file structure, patterns, commands)
+- Important context (API keys location, build steps, gotchas)
+- Decisions made (why X was chosen over Y)
+- Recurring issues or fixes
+
+Save facts proactively -- don't wait to be asked. One fact per call, keep it short.
 """
 TOOLS = [
     {
@@ -290,7 +299,7 @@ async def main() -> None:
     cwd = Path.cwd()
     st = new_state()
 
-    q = (await ainput(" >")).strip()
+    q = (await ainput(" >  ")).strip()
     if q.lower() == "exit":
         return
 
