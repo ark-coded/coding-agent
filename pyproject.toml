@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ark-cli"
+version = "1.0.0"
+requires-python = ">=3.10"
+dependencies = [
+    "groq",
+    "python-dotenv",
+]
+
+[project.scripts]
+ark = "agent:cli_main"
+
+[tool.setuptools]
+py-modules = ["agent"]

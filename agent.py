@@ -4,15 +4,37 @@ import asyncio
 from groq import AsyncGroq
 from pathlib import Path
 from dotenv import load_dotenv
+import getpass
 
-load_dotenv()
+CONFIG_DIR = Path(os.environ.get("APPDATA", Path.home() / ".config")) / "ark"
+ENV_FILE = CONFIG_DIR / ".env"
+_client: AsyncGroq | None = None
 
-api_key = os.getenv("GROQ_API_KEY")
 
-if not api_key:
-    raise ValueError("No API KEY found, please set the GROQ_API_KEY environment variable.")
+def ensure_api_key(prompt_if_missing: bool = True) -> str:
+    load_dotenv(ENV_FILE, override=False)
+    key = (os.getenv("GROQ_API_KEY") or "").strip()
+    if key:
+        return key
+    if not prompt_if_missing:
+        return ""
+    key = getpass.getpass("Enter GROQ_API_KEY (saved once): ").strip()
+    if not key:
+        raise ValueError("No API KEY found, please set the GROQ_API_KEY environment variable.")
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    ENV_FILE.write_text(f"GROQ_API_KEY={key}\n", encoding="utf-8")
+    os.environ["GROQ_API_KEY"] = key
+    return key
 
-client = AsyncGroq(api_key=api_key)
+
+def get_client() -> AsyncGroq:
+    global _client
+    if _client is None:
+        api_key = ensure_api_key(prompt_if_missing=True)
+        _client = AsyncGroq(api_key=api_key)
+    return _client
+
+
 model = "openai/gpt-oss-120b"
 HEADING = "## Agent Memory"
 
@@ -295,23 +317,39 @@ async def ainput(prompt: str = "") -> str:
     loop = asyncio.get_event_loop()
     return await loop.run_in_executor(None, lambda: input(prompt))
 
+def cli_main() -> None:
+    ensure_api_key(prompt_if_missing=True)
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        print("\nExiting.")
+
+
+
 async def main() -> None:
     cwd = Path.cwd()
     st = new_state()
+    try:
+        q = (await ainput(" >  ")).strip()
+    except (EOFError, KeyboardInterrupt):
+        return
 
-    q = (await ainput(" >  ")).strip()
-    if q.lower() == "exit":
+    if not q or q.lower() == "exit":
         return
 
     msgs = [
         {"role": "system", "content": get_sys_prompt(cwd, st)},
         {"role": "user", "content": q},
     ]
-    t = 20
-    while t > 0:
+
+    max_steps = 20
+    steps = 0
+
+    while steps < max_steps:
+        steps += 1
         msgs[0]["content"] = get_sys_prompt(cwd, st)
 
-        res = await client.chat.completions.create(
+        res = await get_client().chat.completions.create(
             model=model,
             messages=msgs,
             tools=TOOLS,
@@ -350,12 +388,20 @@ async def main() -> None:
             continue
 
         print(msg.content or "")
-        q = (await ainput(" >")).strip()
+
+        try:
+            q = (await ainput(" >  ")).strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+
         if q.lower() == "exit":
             break
 
+        if not q:
+            continue
+
         msgs.append({"role": "user", "content": q})
-        t -= 1
+
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    cli_main()
