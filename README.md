@@ -28,8 +28,8 @@ agent/
 ### Windows (PowerShell)
 
 ```powershell
-git clone <your-repo-url>
-cd agent
+git clone github.com/ark-coded/coding-agent.git
+cd coding-agent
 .\install.ps1
 ```
 
@@ -42,8 +42,8 @@ If you want it in a specific venv instead of default Python:
 ### macOS / Linux
 
 ```bash
-git clone <your-repo-url>
-cd agent
+git clone github.com/ark-coded/coding-agent
+cd coding-agent
 chmod +x install.sh
 ./install.sh
 ```
@@ -57,7 +57,7 @@ chmod +x install.sh
    ```powershell
    python -c "import sysconfig; print(sysconfig.get_path('scripts', 'nt_user'))"
    ```
-2. Add it to your User `PATH`:
+2. Add it to your User `PATH` (write the path that comes from the above command in place of <SCRIPTS_DIR> and then just copy paste line by line):
 
    ```powershell
    $scripts = "<SCRIPTS_DIR>"
