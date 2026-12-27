@@ -349,45 +349,70 @@ async def main() -> None:
         steps += 1
         msgs[0]["content"] = get_sys_prompt(cwd, st)
 
-        res = await get_client().chat.completions.create(
+        stream = await get_client().chat.completions.create(
             model=model,
             messages=msgs,
             tools=TOOLS,
             tool_choice="auto",
+            stream=True,
         )
-        msg = res.choices[0].message
 
-        if msg.tool_calls:
+        tool_calls_buffer = []
+        final_content = ""
+
+        async for chunk in stream:
+            delta = chunk.choices[0].delta
+            if delta.tool_calls:
+                for tc_delta in delta.tool_calls:
+                    idx = tc_delta.index
+                    while len(tool_calls_buffer) <= idx:
+                        tool_calls_buffer.append(
+                            {"id": "", "function": {"name": "", "arguments": ""}}
+                        )
+                    tc = tool_calls_buffer[idx]
+                    if tc_delta.id:
+                        tc["id"] = tc_delta.id
+                    if tc_delta.function.get("name"):
+                        tc["function"]["name"] += tc_delta.function["name"]
+                    if tc_delta.function.get("arguments"):
+                        tc["function"]["arguments"] += tc_delta.function["arguments"]
+            if delta.content:
+                print(delta.content, end="", flush=True)
+                final_content += delta.content
+
+        print()
+
+        if tool_calls_buffer:
             msgs.append(
                 {
                     "role": "assistant",
-                    "content": msg.content or "",
+                    "content": final_content or "",
                     "tool_calls": [
                         {
-                            "id": tc.id,
+                            "id": tc["id"],
                             "type": "function",
                             "function": {
-                                "name": tc.function.name,
-                                "arguments": tc.function.arguments,
+                                "name": tc["function"]["name"],
+                                "arguments": tc["function"]["arguments"],
                             },
                         }
-                        for tc in msg.tool_calls
+                        for tc in tool_calls_buffer
                     ],
                 }
             )
 
-            for tc in msg.tool_calls:
-                out = await run_tool(tc.function.name, tc.function.arguments, cwd, st)
+            for tc in tool_calls_buffer:
+                out = await run_tool(
+                    tc["function"]["name"], tc["function"]["arguments"], cwd, st
+                )
                 msgs.append(
                     {
                         "role": "tool",
-                        "tool_call_id": tc.id,
+                        "tool_call_id": tc["id"],
                         "content": out,
                     }
                 )
             continue
-
-        print(msg.content or "")
 
         try:
             q = (await ainput(" >  ")).strip()
