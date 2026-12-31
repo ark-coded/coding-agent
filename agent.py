@@ -5,10 +5,29 @@ from groq import AsyncGroq
 from pathlib import Path
 from dotenv import load_dotenv
 import getpass
+import urllib.request
+import urllib.error
 
 CONFIG_DIR = Path(os.environ.get("APPDATA", Path.home() / ".config")) / "ark"
 ENV_FILE = CONFIG_DIR / ".env"
 _client: AsyncGroq | None = None
+
+REPO = "ark-coded/coding-agent"
+CURRENT_VERSION = "1.0.0"
+
+
+def check_for_updates() -> None:
+    try:
+        url = f"https://api.github.com/repos/{REPO}/releases/latest"
+        req = urllib.request.Request(url, headers={"User-Agent": "ark-cli"})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            data = json.loads(resp.read().decode())
+            latest = data.get("tag_name", "").lstrip("v")
+            if latest and latest != CURRENT_VERSION:
+                print(f"\n[Update available] Current: {CURRENT_VERSION} → Latest: {latest}")
+                print(f"Run: pip install --upgrade git+https://github.com/{REPO}.git\n")
+    except Exception:
+        pass
 
 
 def ensure_api_key(prompt_if_missing: bool = True) -> str:
@@ -318,6 +337,7 @@ async def ainput(prompt: str = "") -> str:
     return await loop.run_in_executor(None, lambda: input(prompt))
 
 def cli_main() -> None:
+    check_for_updates()
     ensure_api_key(prompt_if_missing=True)
     try:
         asyncio.run(main())

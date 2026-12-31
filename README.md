@@ -1,6 +1,6 @@
 # ark
 
-A small CLI coding agent I built on top of Groq (`openai/gpt-oss-120b`). It reads and writes files, asks before doing risky stuff, and keeps project notes in `AGENT.md` so I don't have to repeat context every session.
+A small CLI coding agent I built on top of Groq (`openai/gpt-oss-120b`). It reads and writes files, asks before doing risky stuff, and keeps project notes in `AGENT.md` so you don't have to repeat context every session. Auto fetches for updates and asks you if you want to update or not (can be ran without updating too).
 
 ## What it does
 
@@ -9,6 +9,7 @@ A small CLI coding agent I built on top of Groq (`openai/gpt-oss-120b`). It read
 * Pauses with `human_confirm` before destructive actions, config/secret edits, or side-effecting commands.
 * Saves facts and conventions to `AGENT.md` in whatever folder you're working in.
 * Prompts for `GROQ_API_KEY` on first run if it isn't set yet, and saves it to `%APPDATA%\ark\.env` (or `~/.config/ark/.env` on macOS/Linux).
+* Tells you instructions to update if you agree to update to the latest version.
 
 ## Files in this folder
 
