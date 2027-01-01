@@ -392,10 +392,10 @@ async def main() -> None:
                     tc = tool_calls_buffer[idx]
                     if tc_delta.id:
                         tc["id"] = tc_delta.id
-                    if tc_delta.function.get("name"):
-                        tc["function"]["name"] += tc_delta.function["name"]
-                    if tc_delta.function.get("arguments"):
-                        tc["function"]["arguments"] += tc_delta.function["arguments"]
+                    if tc_delta.function.name:
+                        tc["function"]["name"] += tc_delta.function.name
+                    if tc_delta.function.arguments:
+                        tc["function"]["arguments"] += tc_delta.function.arguments
             if delta.content:
                 print(delta.content, end="", flush=True)
                 final_content += delta.content
@@ -435,7 +435,7 @@ async def main() -> None:
             continue
 
         try:
-            q = (await ainput(" >  ")).strip()
+            q = (await ainput("  > ")).strip()
         except (EOFError, KeyboardInterrupt):
             break
 
